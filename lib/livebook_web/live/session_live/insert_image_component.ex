@@ -39,18 +39,8 @@ defmodule LivebookWeb.SessionLive.InsertImageComponent do
       <div :if={@error_message} class="error-box">
         <%= @error_message %>
       </div>
-      <div :for={entry <- @uploads.image.entries} class="flex flex-col space-y-1">
-        <div class="flex justify-between text-gray-700">
-          <span><%= entry.client_name %></span>
-          <span :if={entry.preflighted?}><%= entry.progress %>%</span>
-        </div>
-        <div :if={entry.preflighted?} class="w-full h-2 rounded-lg bg-blue-200">
-          <div
-            class="h-full rounded-lg bg-blue-600 transition-all ease-out duration-1000"
-            style={"width: #{entry.progress}%"}
-          >
-          </div>
-        </div>
+      <div :for={entry <- @uploads.image.entries}>
+        <.live_img_preview entry={entry} class="max-h-80 m-auto" />
       </div>
       <.form
         :let={f}
@@ -60,18 +50,13 @@ defmodule LivebookWeb.SessionLive.InsertImageComponent do
         phx-submit="save"
         phx-target={@myself}
       >
-        <div class="w-full flex space-x-2">
-          <div>
-            <label>
-              <.live_file_input upload={@uploads.image} class="hidden" />
-              <div class="cursor-pointer button-base button-gray button-square-icon">
-                <.remix_icon icon="folder-upload-line" />
-              </div>
-            </label>
-          </div>
-          <div class="grow">
-            <.text_field field={f[:name]} placeholder="Name" autocomplete="off" phx-debounce="blur" />
-          </div>
+        <div class="flex flex-col space-y-4">
+          <.file_drop_input
+            upload={@uploads.image}
+            label="File"
+            on_clear={JS.push("clear_file", target: @myself)}
+          />
+          <.text_field field={f[:name]} label="Name" autocomplete="off" phx-debounce="blur" />
         </div>
         <div class="mt-8 flex justify-end space-x-2">
           <.link patch={@return_to} class="button-base button-outlined-gray">
@@ -80,10 +65,7 @@ defmodule LivebookWeb.SessionLive.InsertImageComponent do
           <button
             class="button-base button-blue"
             type="submit"
-            disabled={
-              not @changeset.valid? or @uploads.image.entries == [] or
-                @uploads.image.errors != []
-            }
+            disabled={not @changeset.valid? or upload_disabled?(@uploads.image)}
           >
             Upload
           </button>
@@ -109,6 +91,11 @@ defmodule LivebookWeb.SessionLive.InsertImageComponent do
     changeset = data |> changeset() |> Map.replace!(:action, :validate)
 
     {:noreply, assign(socket, changeset: changeset)}
+  end
+
+  def handle_event("clear_file", _params, socket) do
+    {socket, _entries} = Phoenix.LiveView.Upload.maybe_cancel_uploads(socket)
+    {:noreply, assign(socket, error_message: nil)}
   end
 
   def handle_event("save", %{"data" => data}, socket) do
